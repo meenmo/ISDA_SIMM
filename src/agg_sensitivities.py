@@ -1,186 +1,57 @@
-import math
-import numpy as np
+"""Compatibility wrappers around the NumPy aggregation functions."""
 
-from . import wnc
-from . import (
-    list_creditQ,
-    list_credit_nonQ,
-    list_equity,
-    list_commodity,
-    list_fx,
-)
+from simm.aggregation import bucket_margin, rates_margin
+from simm.calibration import DEFAULT, RISK_CLASSES, RISK_TYPE_CLASSES
 
-def k_delta(
-        risk_class,
-        list_WS,
-        list_CR = None,
-        bucket  = None,
-        tenor   = None,
-        index   = None,
-        calculation_currency = 'USD'
-    ):   
-
-    K = sum([np.array([WS], dtype='double')[0]**2 for WS in list_WS]) # numpy is used due to overflow issue
-    for i, _ in enumerate(list_WS):
-        for j, _ in enumerate(list_WS):        
-            if i == j:
-                continue
-            else:    
-                # Rates
-                if risk_class == 'Rates':
-
-                    if (index[i] == index[j]):
-                        phi = 1
-                    
-                    elif (index[i] == 'XCcy') or (index[j] == 'XCcy'):
-                        phi = wnc.ccy_basis_spread_corr
-
-                    elif (index[i] == 'Inf') or (index[j] == 'Inf'):
-                        phi = wnc.inflation_corr
-
-                    else:
-                        phi = wnc.sub_curves_corr
-
-                    if (index[i] not in ['Inf','XCcy']) and (index[j] not in ['Inf','XCcy']):
-                        rho = wnc.rho('Risk_IRCurve',tenor[i],tenor[j])
-
-                    else:
-                        rho = 1                   
-                
-                # Credit
-                elif risk_class in list_creditQ + list_credit_nonQ:
-                    rho = wnc.rho(risk_class,index[i],index[j])
-                    
-                # Equity, Commodity, FX
-                else:
-                    if risk_class in list_equity + list_commodity:
-                        rho = wnc.rho(risk_class,bucket=bucket)
-
-                    elif risk_class in list_fx:
-                                        
-                        currency1 = bucket[i]
-                        currency2 = bucket[j]
-
-                        is_ccy1_high_vol = currency1 in wnc.high_vol_currency_group
-                        is_ccy2_high_vol = currency2 in wnc.high_vol_currency_group
-
-                        if calculation_currency not in wnc.high_vol_currency_group:
-                            if (is_ccy1_high_vol==True) and (is_ccy2_high_vol==True):
-                                rho = wnc.fx_reg_vol_corr['High']['High']
-                            elif (is_ccy1_high_vol==True) and (is_ccy2_high_vol==False):
-                                rho = wnc.fx_reg_vol_corr['High']['Regular']
-                            elif (is_ccy1_high_vol==False) and (is_ccy2_high_vol==True):
-                                rho = wnc.fx_reg_vol_corr['Regular']['High']
-                            else:
-                                rho = wnc.fx_reg_vol_corr['Regular']['Regular']
-                        else:
-                            if (is_ccy1_high_vol==True) and (is_ccy2_high_vol==True):
-                                rho = wnc.fx_high_vol_corr['High']['High']
-                            elif (is_ccy1_high_vol==True) and (is_ccy2_high_vol==False):
-                                rho = wnc.fx_high_vol_corr['High']['Regular']
-                            elif (is_ccy1_high_vol==False) and (is_ccy2_high_vol==True):
-                                rho = wnc.fx_high_vol_corr['Regular']['High']
-                            else:
-                                rho = wnc.fx_high_vol_corr['Regular']['Regular']
-                    
-                if risk_class == 'Rates':
-                    f = 1
-                
-                else:
-                    f = min(list_CR[i],list_CR[j]) / max(list_CR[i],list_CR[j])
-                    phi = 1
-
-                K += rho * list_WS[i] * list_WS[j] * phi * f
-    
-    return math.sqrt(K)
-    
-
-def k_vega(
-        risk_class,
-        VR,
-        VCR    = None,
-        bucket = None,
-        index  = ''
-    ):
-
-    if index == '': # duplicate '' for the iteration
-        index = [''] * len(VR)
-
-    K = sum([vr**2 for vr in VR])
-    for k, (VR_k, index_k) in enumerate(zip(VR, index)):
-        for l, (VR_l, index_l) in enumerate(zip(VR, index)):
-            if k == l:
-                continue
-
-            else:
-                if risk_class == 'Rates':
-                    
-                    if (index_k == 'Inf') and (index_l == 'Inf'):
-                        rho = 1
-
-                    elif (index_k == 'Inf') or (index_l == 'Inf'):
-                        rho = wnc.inflation_corr
-
-                    else:
-                        rho = wnc.rho('Risk_IRVol', index_k, index_l)
-
-                elif risk_class in list_equity + list_commodity:
-                    rho = wnc.rho(risk_class,bucket=bucket)
-
-                elif risk_class in list_fx:
-                    rho = wnc.fx_vega_corr
-
-                elif risk_class in ['Risk_CreditVol', 'Risk_CreditVolNonQ']:
-                    rho = wnc.rho(risk_class, index_k, index_l)
-                    
-                if risk_class == 'Rates':
-                    f = 1
-                else:
-                    f = min(VCR[k],VCR[l])/max(VCR[k],VCR[l])
-                
-                K += f * rho * VR_k * VR_l
-
-    return math.sqrt(K)
+from . import list_credit_nonQ, list_creditQ, list_fx
 
 
-def k_curvature(
-    risk_class,
-    CVR_list,
-    bucket = None,
-    index  = None
-):    
-
-    K = sum([CVR**2 for CVR in CVR_list])      
-    for k, _ in enumerate(CVR_list):
-        for l, _ in enumerate(CVR_list):
-
-            if k == l:
-                continue
-
-            else:
-                if risk_class == 'Rates':
-
-                    if (index[k] == 'Inf') and (index[l] == 'Inf'):
-                        rho = 1
-
-                    elif (index[k] == 'Inf') or (index[l] == 'Inf'):
-                        rho = wnc.inflation_corr
-
-                    else:
-                        rho = wnc.rho('Risk_IRVol', index[k], index[l])
-
-                        
-                elif risk_class in list_equity + list_commodity:
-                    rho = wnc.rho(risk_class,bucket=bucket)
-                    
-                elif risk_class in list_fx:
-                    rho = wnc.fx_vega_corr
+def _validate_risk(risk_class):
+    if risk_class not in RISK_TYPE_CLASSES and risk_class not in RISK_CLASSES:
+        raise ValueError(f"Unknown SIMM risk class or RiskType: {risk_class!r}")
 
 
-                elif risk_class in ['Risk_CreditVol', 'Risk_CreditVolNonQ']:
+def _margin(risk, values, factors, bucket, index, weights, exponent):
+    if risk in list_creditQ or risk in list_credit_nonQ:
+        correlations = weights.creditQ_corr if risk in list_creditQ else weights.creditNonQ_corr
+        same, different, residual = correlations[:3]
+        if bucket in (0, "Residual") or (index is not None and all(i == "Res" for i in index)):
+            return bucket_margin(values, residual**exponent, factors)
+        groups = index if index is not None else [""] * len(values)
+        return bucket_margin(values, different**exponent, factors, groups=groups, same_group_rho=same**exponent)
+    rho = weights.fx_vega_corr if risk in list_fx else weights.rho(risk, bucket=bucket)
+    return bucket_margin(values, rho**exponent, factors)
 
-                    rho = wnc.rho(risk_class, index[k], index[l])
 
-                K += (rho**2) * CVR_list[k] * CVR_list[l]
+def k_delta(risk_class, list_WS, list_CR=None, bucket=None, tenor=None, index=None,
+            calculation_currency="USD", weights=DEFAULT):
+    _validate_risk(risk_class)
+    if len(list_WS) < 2:
+        return abs(float(list_WS[0])) if len(list_WS) else 0.0
+    if risk_class == "Rates":
+        return rates_margin(list_WS, tenor, index, weights)
+    if risk_class in list_fx:
+        high = weights.high_vol_currency_group
+        table = weights.fx_high_vol_corr if calculation_currency in high else weights.fx_reg_vol_corr
+        rho = [[table[a][b] for b in ("Regular", "High")] for a in ("Regular", "High")]
+        return bucket_margin(list_WS, rho, list_CR, groups=[c in high for c in bucket])
+    return _margin(risk_class, list_WS, list_CR, bucket, index, weights, 1)
 
-    return math.sqrt(K)
+
+def k_vega(risk_class, VR, VCR=None, bucket=None, index='', weights=DEFAULT):
+    _validate_risk(risk_class)
+    if len(VR) < 2:
+        return abs(float(VR[0])) if len(VR) else 0.0
+    if risk_class == "Rates":
+        return rates_margin(VR, index, None, weights)
+    groups = None if isinstance(index, str) and not index else index
+    return _margin(risk_class, VR, VCR, bucket, groups, weights, 1)
+
+
+def k_curvature(risk_class, CVR_list, bucket=None, index=None, weights=DEFAULT):
+    _validate_risk(risk_class)
+    if len(CVR_list) < 2:
+        return abs(float(CVR_list[0])) if len(CVR_list) else 0.0
+    if risk_class == "Rates":
+        return rates_margin(CVR_list, index, None, weights, curvature=True)
+    return _margin(risk_class, CVR_list, None, bucket, index, weights, 2)

@@ -1,66 +1,72 @@
+"""Compatibility helpers for CRIF columns and tenor scaling."""
+
 import math
-from . import simm_tenor_list
 
-# Calculate Concentration Threshold
-def concentration_threshold(sum_s,T):
-    return float(max(1, math.sqrt(abs(sum_s)/T)))
+import polars as pl
 
-# Sum Sensitivities(AmountUSD) from CRIF
+from simm.calibration import TENORS
+from simm.crif import as_frame
+from simm.risk import _bucket_number
+
+
+def concentration_threshold(sum_s, T):
+    return max(1.0, math.sqrt(abs(sum_s) / T))
+
+
+def _present_values(crif, column):
+    series = as_frame(crif).get_column(column)
+    if series.dtype.is_float():
+        series = series.fill_nan(None)
+    return series.drop_nulls()
+
+
 def sum_sensitivities(crif):
-    return crif['AmountUSD'].sum()
+    return _present_values(crif, "AmountUSD").cast(pl.Float64).sum()
 
-# Extract tenors as a list from CRIF
+
 def tenor_list(crif):
-    label_1 = crif['Label1'].tolist()
-    return list(set([x.lower() for x in label_1 if x.lower() in simm_tenor_list]))
+    tenors = _present_values(crif, "Label1").cast(pl.String).str.to_lowercase()
+    return tenors.filter(tenors.is_in(TENORS)).unique(maintain_order=True).to_list()
 
-# Extract distict values only from a list or a pandas column
+
 def unique_list(x, column=None):
     if isinstance(x, list):
-        seen = set()
-        return [y for y in x if not (y in seen or seen.add(y))]
-    else:
-        # pandas.dataframe
-        return x[column].unique().tolist()
+        return list(dict.fromkeys(x))
+    return as_frame(x).get_column(column).unique(maintain_order=True).to_list()
 
-# Extract currency pairs from CRIF as a list
+
 def currencyPair_list(crif):
-    currencyPair = [x for x in list(crif['Qualifier']) if (str(x) != 'nan' and len(str(x)) == 6)]
-    currencyPair_list = []
+    pairs = (
+        _present_values(crif, "Qualifier").cast(pl.String).unique(maintain_order=True)
+    )
+    result = []
+    seen = set()
+    for pair in pairs:
+        if len(pair) == 6:
+            key = tuple(sorted((pair[:3], pair[3:])))
+            if key not in seen:
+                seen.add(key)
+                result.append(pair)
+    return result
 
-    # Prevent from containing duplicates
-    # e.g. KRWUSD is considered to be indentical with USDKRW
-    for pair in currencyPair:
-        if pair[3:]+pair[:3] not in currencyPair_list:
-            currencyPair_list.append(pair)
 
-    return list(set(currencyPair_list))
-
-# Extract product classes from CRIF
 def product_list(crif):
-    product_list = [x for x in list(crif['ProductClass']) if (str(x) != 'nan')]
-    return list(set(product_list))     
+    return _present_values(crif, "ProductClass").unique(maintain_order=True).to_list()
 
-# Extract buckets from CRIF
+
 def bucket_list(df):
-    if 'Residual' in list(df['Bucket']):
-        # Residual goes to 0
-        bucket_list = [int(x) for x in list(df['Bucket']) if (str(x) != 'nan' and x != 'Residual' and x != 'Residual')]
-        bucket_list.append(0)
+    buckets = _present_values(df, "Bucket").unique(maintain_order=True)
+    return list(dict.fromkeys(_bucket_number(value) for value in buckets))
 
-    else:
-        bucket_list = [int(x) for x in list(df['Bucket']) if str(x) != 'nan']
-    
-    return list(set(bucket_list))
 
-# Scaling Function of time t (for Curvature Margin)
-def scaling_func(t):
+def scaling_func(t, calendar_days=14):
     t = t.lower()
-    if t == '2w':
-        return 0.5
-    elif 'm' in t:
-        t = (365/12) * float(t.replace('m', ''))
-        return 0.5 * min(1, 14/t)
-    elif 'y' in t:
-        t = 365 * float(t.replace('y', ''))
-        return 0.5 * min(1, 14/t)
+    if t == "2w":
+        tenor_days = 14
+    elif t.endswith("m"):
+        tenor_days = (365 / 12) * float(t[:-1])
+    elif t.endswith("y"):
+        tenor_days = 365 * float(t[:-1])
+    else:
+        return None
+    return 0.5 * min(1, calendar_days / tenor_days)

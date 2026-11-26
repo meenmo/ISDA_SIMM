@@ -1,0 +1,12 @@
+# Keep licensed benchmark packs, their local runner and reports out of source control.
+*[Ii][Ss][Dd][Aa]-[Ss][Ii][Mm][Mm]-[Uu]nit[Tt]esting*
+/.local-verification/
+/unit_tests.py
+
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+*.egg-info/
+/build/
+/dist/
