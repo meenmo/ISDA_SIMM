@@ -24,6 +24,7 @@ Issues = "https://github.com/meenmo/ISDA_SIMM/issues"
 [tool.setuptools]
 packages = ["simm", "src"]
 py-modules = ["main"]
+include-package-data = false
 
 [tool.setuptools.package-data]
 simm = ["calibrations/*.json", "data/*.csv"]

@@ -8,7 +8,11 @@ This is an implementation of ISDA Standard Initial Margin Model (a.k.a. [ISDA SI
 
 ## Getting started
 
-Install the package with `python -m pip install .` (Python 3.10 or later).
+The package supports Python 3.10 or later. The development environment uses
+Python 3.14, selected by `.python-version` when creating an environment with uv.
+From the repository root, use a virtual environment and run
+`python -m pip install -r requirements.txt`. This installs the package and the
+NumPy and Polars versions specified in `pyproject.toml`.
 Run `python -m simm` for the bundled example or supply your own CRIF file:
 
 ```sh
