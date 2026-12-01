@@ -6,6 +6,7 @@ https://www.isda.org/a/ZYxiE/ISDA-SIMM_v2.92606_PUBLIC.pdf
 """
 
 import unittest
+from importlib.resources import files
 from io import BytesIO
 from math import sqrt
 
@@ -13,6 +14,25 @@ from simm import SIMM, read_crif
 
 
 class ReferencePortfolioTests(unittest.TestCase):
+    def test_bundled_example(self):
+        with files("simm").joinpath("data", "crif.csv").open("rb") as sample:
+            portfolio = SIMM(read_crif(sample), "USD", 1, version="2.8+2512")
+
+        rates = (41 - 13) * 61
+        fx = 73 * 7.4
+        rates_fx = sqrt(rates**2 + fx**2 + 2 * 0.15 * rates * fx)
+        expected = {
+            "RatesFX": rates_fx,
+            "Credit": 37 * 44,
+            "Equity": 83 * 15,
+            "Commodity": 47 * 22,
+        }
+        for product, margin in expected.items():
+            with self.subTest(product=product):
+                self.assertAlmostEqual(portfolio.simm_product(product), margin)
+        self.assertEqual(portfolio.addon_margin(), 125)
+        self.assertAlmostEqual(portfolio.simm, sum(expected.values()) + 125)
+
     def test_two_product_portfolio(self):
         crif = BytesIO(
             b"ProductClass,RiskType,Qualifier,Bucket,Label1,Label2,AmountUSD,CollectRegulations\n"

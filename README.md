@@ -68,16 +68,23 @@ with `import polars as pl`. The calculation requires only Polars and NumPy.
 
 ## Bundled example
 
-Running `python -m simm` applies the default ten-day v2.8+2512 calibration in USD. The first line prints the portfolio total, followed by a breakdown. Rounded to cents, the bundled portfolio produces these amounts.
+The [seven-row example](simm/data/crif.csv) was written from scratch for this project.
+Its issuer, index and commodity benchmark names are fictional, and all amounts were
+chosen for illustration. The two USD five-year OIS sensitivities (+41 and −13)
+net to +28. The RatesFX product also contains a EUR sensitivity of −73, expressed
+in USD. A fixed USD 125 add-on applies once to the portfolio.
+
+Running `python -m simm` with the default ten-day v2.8+2512 calibration gives
+the following USD margins, rounded to cents.
 
 | Product class or add-on | Margin (USD) |
 | --- | ---: |
-| Commodity | 219,739,459.71 |
-| Credit | 44,841,554,858.87 |
-| Equity | 400,071,981.63 |
-| RatesFX | 704,059,581.01 |
-| Add-on | 2,352,211,503.01 |
-| **Total** | **48,517,637,384.24** |
+| Commodity | 1,034.00 |
+| Credit | 1,628.00 |
+| Equity | 1,245.00 |
+| RatesFX | 1,867.05 |
+| Add-on | 125.00 |
+| **Total** | **5,899.05** |
 
 ## Verification
 
