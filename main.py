@@ -1,19 +1,6 @@
-import argparse
-import pandas as pd
-from src.agg_margins import SIMM
+"""Compatibility entry point. The package command is python -m simm."""
 
+from simm.cli import main
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--file', default='CRIF/crif.csv')
-    args = parser.parse_args()
-
-    crif = pd.read_csv(args.file, header=0)
-    portfolio1 = SIMM(crif, "USD", 1)
-    
-    # Total SIMM
-    print(portfolio1.simm)
-
-    # SIMM Break Down
-    print(portfolio1.simm_break_down)
-    
+if __name__ == "__main__":
+    main()

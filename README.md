@@ -6,43 +6,90 @@ This is an implementation of ISDA Standard Initial Margin Model (a.k.a. [ISDA SI
 **Your contribution will be always welcomed!**
 
 
-## Getting Started
-  - Place your [CRIF](https://www.isda.org/a/owEDE/risk-data-standards-v1-36-public.pdf) file under the folder "CRIF" with all columns needed for the calculation
-  - Run python -m main
+## Getting started
 
-## Results Example
-|     SIMM Total     |    Add-On   |  Product Class  |  SIMM_ProductClass  |  Risk Class  |    SIMM_RiskClass    |  Risk Measure  |    SIMM_RiskMeasure   |
-|:------------------:|:-----------:|:---------------:|:-------------------:|:------------:|:--------------------:|:--------------:|:---------------------:|
-|    16,111,268,937  | 816,400,002 |    Commodity    |        289,586,229  |   Commodity  |         289,586,229  |    Curvature   |        34,987,138     |
-|                    |             |                 |                     |              |                      |      Delta     |       171,187,064     |
-|                    |             |                 |                     |              |                      |      Vega      |        83,412,026     |
-|                    |             |      Credit     |     13,774,076,995  |  CreditNonQ  |     11,473,625,787   |    Curvature   |             36,291    |
-|                    |             |                 |                     |              |                      |      Delta     |   11,472,297,989      |
-|                    |             |                 |                     |              |                      |      Vega      |          1,291,507    |
-|                    |             |                 |                     |    CreditQ   |      3,933,746,616   |    BaseCorr    |          9,044,453    |
-|                    |             |                 |                     |              |                      |    Curvature   |             33,042    |
-|                    |             |                 |                     |              |                      |      Delta     |     3,922,360,448     |
-|                    |             |                 |                     |              |                      |      Vega      |          2,308,673    |
-|                    |             |                 |                     |    Equity    |          34,785,002  |    Curvature   |                    -  |
-|                    |             |                 |                     |              |                      |      Delta     |        34,785,002     |
-|                    |             |                 |                     |              |                      |      Vega      |                    -  |
-|                    |             |                 |                     |      FX      |           7,064,086  |    Curvature   |                    -  |
-|                    |             |                 |                     |              |                      |      Delta     |          7,064,086    |
-|                    |             |                 |                     |              |                      |      Vega      |                    -  |
-|                    |             |                 |                     |     Rates    |         192,531,632  |    Curvature   |                    -  |
-|                    |             |                 |                     |              |                      |      Delta     |       192,531,632     |
-|                    |             |                 |                     |              |                      |      Vega      |                    -  |
-|                    |             |      Equity     |        464,520,787  |    Equity    |         235,482,184  |    Curvature   |          6,262,663    |
-|                    |             |                 |                     |              |                      |      Delta     |       158,843,566     |
-|                    |             |                 |                     |              |                      |      Vega      |        70,375,955     |
-|                    |             |                 |                     |     Rates    |         330,171,266  |    Curvature   |                    -  |
-|                    |             |                 |                     |              |                      |      Delta     |       330,171,266     |
-|                    |             |                 |                     |              |                      |      Vega      |                    -  |
-|                    |             |     RatesFX     |        766,684,924  |      FX      |          25,589,599  |    Curvature   |          9,061,235    |
-|                    |             |                 |                     |              |                      |      Delta     |        11,926,343     |
-|                    |             |                 |                     |              |                      |      Vega      |          4,602,021    |
-|                    |             |                 |                     |     Rates    |         759,126,165  |    Curvature   |               1,947   |
-|                    |             |                 |                     |              |                      |      Delta     |       759,108,218     |
-|                    |             |                 |                     |              |                      |      Vega      |             16,000    |
-## Warning
-If you intend to implement this for any commercial purpose, reach out to ISDA SIMM™ (isdalegal@isda.org) to obtain a proper liscense. You can find futher details [here](https://www.isda.org/2021/04/08/isda-simm-licensing-faq/).
+The package supports Python 3.10 or later. The development environment uses
+Python 3.14, selected by `.python-version` when creating an environment with uv.
+From the repository root, use a virtual environment and run
+`python -m pip install -r requirements.txt`. This installs the package and the
+NumPy and Polars versions specified in `pyproject.toml`.
+Run `python -m simm` for the bundled example or supply your own CRIF file:
+
+```sh
+python -m simm --file portfolio.csv --version 2.6 --mpor-days 1
+```
+
+The default calibration is ten-day v2.8+2512. The engine also provides v2.6
+(one or ten days) and v2.9+2606 (ten days). For CRIF with collection regulations,
+`--calculation-mode` accepts `Total`, `Segregated`, or `Unsegregated`.
+
+```python
+from simm import SIMM, read_crif
+
+crif = read_crif("portfolio.csv")
+portfolio = SIMM(crif, "USD", 1, version="2.6", mpor_days=10)
+print(portfolio.simm)
+print(portfolio.simm_break_down)
+```
+
+Pass one netting set per calculation. The legacy `python -m main` command and
+`from src.agg_margins import SIMM` import are also supported.
+
+The third argument to `SIMM` is the number of calculation-currency units per USD.
+For example, `SIMM(crif, "EUR", 0.8)` converts USD amounts to EUR at EUR 0.80
+per USD. Fixed and gross-notional add-ons use the same rate. Product-class
+multipliers are dimensionless and must be at least one.
+
+When `CollectRegulations` is present, an empty entry (including `[]`) excludes
+that row from collection. `ALL` includes a row in every applicable collection
+regulation. Omitting the column lets the default calculation use the whole SIMM
+portfolio. Rows marked `IMModel=Schedule` are excluded.
+
+`read_crif` returns a Polars DataFrame and reads identifiers and bucket labels
+as text. You can also pass a Polars DataFrame or LazyFrame to `SIMM`; a lazy
+input is collected once when the calculation starts. Existing pandas DataFrames
+are converted once on input. All reports, including `simm_break_down`, are
+Polars DataFrames with ordinary named columns for product class, risk class,
+and risk measure. For example, use
+`portfolio.simm_break_down.filter(pl.col("Risk Measure") == "Delta")`
+with `import polars as pl`. The calculation requires only Polars and NumPy.
+
+## Engine and calibrations
+
+- `simm/engine.py` selects the winning collection regulation, combines product
+  margins and add-ons, and builds the Polars results table.
+- `simm/risk.py` nets CRIF sensitivities into risk factors and calculates delta,
+  vega, curvature, and credit base correlation.
+- `simm/aggregation.py` implements the NumPy correlation calculations.
+- `simm/calibrations/` contains versioned JSON files. Each identifies its source,
+  horizon, and parameter groups. One-day v2.6 inherits the ten-day data and
+  overrides horizon-specific parameters. `simm/calibration.py` validates these
+  files and distinguishes selectable calibrations from historical data.
+
+## Bundled example
+
+The [seven-row example](simm/data/crif.csv) was written from scratch for this project.
+Its issuer, index and commodity benchmark names are fictional, and all amounts were
+chosen for illustration. The two USD five-year OIS sensitivities (+41 and −13)
+net to +28. The RatesFX product also contains a EUR sensitivity of −73, expressed
+in USD. A fixed USD 125 add-on applies once to the portfolio.
+
+Running `python -m simm` with the default ten-day v2.8+2512 calibration gives
+the following USD margins, rounded to cents.
+
+| Product class or add-on | Margin (USD) |
+| --- | ---: |
+| Commodity | 1,034.00 |
+| Credit | 1,628.00 |
+| Equity | 1,245.00 |
+| RatesFX | 1,867.05 |
+| Add-on | 125.00 |
+| **Total** | **5,899.05** |
+
+## Verification
+
+From a checkout with the package installed, run `python -m unittest discover -s tests`. The public suite uses synthetic portfolios, including mixed-product calculations derived independently from the published v2.8+2512 and v2.9+2606 methodologies. CI runs the tests against an installed wheel. Licensed ISDA benchmark files belong outside the checkout and are used separately for local verification.
+
+## Licensing
+
+The project code uses the [MIT license](LICENSE). ISDA publishes separate licensing terms for SIMM. Confirm the terms for your intended use or redistribution with ISDA. [ISDA SIMM licensing FAQ](https://www.isda.org/2021/04/08/isda-simm-licensing-faq/)

@@ -1,0 +1,8 @@
+ProductClass,RiskType,Qualifier,Bucket,Label1,Label2,Amount,AmountCurrency,AmountUSD
+RatesFX,Risk_IRCurve,USD,1,5y,OIS,41,USD,41
+RatesFX,Risk_IRCurve,USD,1,5y,OIS,-13,USD,-13
+RatesFX,Risk_FX,EUR,,,,-73,USD,-73
+Credit,Risk_CreditQ,Demo Senior Issuer,6,5y,,37,USD,37
+Equity,Risk_Equity,Demo Broad Equity Index,11,,,83,USD,83
+Commodity,Risk_Commodity,Demo Coal Benchmark,1,,,-47,USD,-47
+,Param_AddOnFixedAmount,,,,,125,USD,125
