@@ -19,8 +19,8 @@ Run `python -m simm` for the bundled example or supply your own CRIF file:
 python -m simm --file portfolio.csv --version 2.6 --mpor-days 1
 ```
 
-The default calibration is ten-day v2.8+2512. The engine also provides v2.6
-(one or ten days) and v2.9+2606 (ten days). For CRIF with collection regulations,
+The default calibration is ten-day v2.9+2606. The engine also provides v2.6
+(one or ten days) and v2.8+2512 (ten days). For CRIF with collection regulations,
 `--calculation-mode` accepts `Total`, `Segregated`, or `Unsegregated`.
 
 ```python
@@ -74,17 +74,17 @@ chosen for illustration. The two USD five-year OIS sensitivities (+41 and −13)
 net to +28. The RatesFX product also contains a EUR sensitivity of −73, expressed
 in USD. A fixed USD 125 add-on applies once to the portfolio.
 
-Running `python -m simm` with the default ten-day v2.8+2512 calibration gives
+Running `python -m simm` with the default ten-day v2.9+2606 calibration gives
 the following USD margins, rounded to cents.
 
 | Product class or add-on | Margin (USD) |
 | --- | ---: |
 | Commodity | 1,034.00 |
 | Credit | 1,628.00 |
-| Equity | 1,245.00 |
-| RatesFX | 1,867.05 |
+| Equity | 1,328.00 |
+| RatesFX | 1,598.63 |
 | Add-on | 125.00 |
-| **Total** | **5,899.05** |
+| **Total** | **5,713.63** |
 
 ## Verification
 
