@@ -23,7 +23,7 @@ MODES = ("Total", "Segregated", "Unsegregated")
 class SIMM:
     """Compute SIMM for a single netting set from a CRIF DataFrame.
 
-    The default is ten-day v2.8+2512. AmountUSD supplies the sensitivities.
+    The default is ten-day v2.9+2606. AmountUSD supplies the sensitivities.
     The total, component margins and reporting table are available as
     `simm`, `simm_components` and `simm_break_down`.
     """

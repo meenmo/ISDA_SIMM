@@ -50,6 +50,11 @@ class PublicPortfolioTests(unittest.TestCase):
                 self.assertAlmostEqual(result.simm, 12.5 * weight)
                 self.assertEqual(result.simm_components["Delta"], result.simm)
 
+    def test_default_calibration_is_v2_9_2606(self):
+        curve = {"ProductClass": "RatesFX", "Qualifier": "USD", "Label1": "3y", "Label2": "OIS"}
+        result = SIMM(pl.from_dicts([row("Risk_IRCurve", 12.5, **curve)]), "USD", 1)
+        self.assertAlmostEqual(result.simm, 12.5 * 54)
+
     def test_notional_factors_apply_to_gross_amount_per_qualifier(self):
         result = calculate(
             row("Notional", 500.0, Qualifier="Desk A"),

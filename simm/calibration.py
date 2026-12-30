@@ -8,13 +8,13 @@ from statistics import NormalDist
 from types import MappingProxyType
 
 
-DEFAULT_VERSION = "2.8+2512"
+DEFAULT_VERSION = "2.9+2606"
 TENORS = ("2w", "1m", "3m", "6m", "1y", "2y", "3y", "5y", "10y", "15y", "20y", "30y")
 RISK_CLASSES = ("Rates", "CreditQ", "CreditNonQ", "Equity", "Commodity", "FX")
 CALIBRATIONS = MappingProxyType({
     ("2.6", 1): "2.6-1d.json",
     ("2.6", 10): "2.6.json",
-    (DEFAULT_VERSION, 10): "2.8+2512.json",
+    ("2.8+2512", 10): "2.8+2512.json",
     ("2.9+2606", 10): "2.9+2606.json",
 })
 ARCHIVED_CALIBRATIONS = MappingProxyType({
